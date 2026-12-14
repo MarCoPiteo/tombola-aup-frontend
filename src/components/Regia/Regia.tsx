@@ -1,0 +1,106 @@
+import React, {FormEvent, useState} from "react";
+import {ADMIN_URL, API_APP_URL} from "../../constants";
+import {Board, LatestBall, PRIZE_KEYS, PRIZES, useFit, usePrizeStatus, useWinners, Winners} from "../Game/Game.tsx";
+import {useDrawnNumbers} from "../BingoCardsList/BingoCardsList.tsx";
+
+// Funziona dopo l'accesso su http://localhost:8000/admin/ nello stesso browser
+async function api(path: string, body?: object) {
+    const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? "";
+    const response = await fetch(`${API_APP_URL}/${path}/`, body && {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": token},
+        body: JSON.stringify(body),
+    });
+    if (response.status === 401 || response.status === 403) {
+        const detail = await response.text();
+        throw new Error(`Accesso negato. Entra nell'admin e ricarica. (${detail.slice(0, 150)})`);
+    }
+    if (!response.ok) throw new Error(`Errore ${response.status}: ${(await response.text()).slice(0, 150)}`);
+    return response.json();
+}
+
+const Regia: React.FC = () => {
+    const {numbers, refresh} = useDrawnNumbers();
+    const [message, setMessage] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [name, setName] = useState("");
+    const [howMany, setHowMany] = useState(1);
+
+    const {winners, denied, refresh: loadWinners} = useWinners(true);
+    const {status: prizes, refresh: refreshPrizes} = usePrizeStatus(null, true);
+    const content = useFit();
+
+    const run = async (action: () => Promise<void>) => {
+        setBusy(true);
+        setMessage("");
+        try {
+            await action();
+        } catch (e) {
+            setMessage((e as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const draw = () => run(async () => {
+        await api("balls-draw", {});
+        await refresh();
+        await loadWinners();
+        await refreshPrizes();
+    });
+
+    const decline = (id: number) => run(async () => {
+        await api(`winners-decline/${id}`, {});
+        await loadWinners();
+        await refreshPrizes();
+    });
+
+    const addPlayer = (event: FormEvent) => {
+        event.preventDefault();
+        void run(async () => {
+            const player = await api("player-create", {username: name.trim(), numero_di_cartelle: howMany});
+            setMessage(`${name.trim()} iscritto. ID da consegnare: ${player.player_id}`);
+            setName("");
+        });
+    };
+
+    return (
+        <main className="xm-page">
+            <div className="xm-fit" ref={content}>
+            <div className="xm-center">
+                <button className="xm-button xm-draw" onClick={draw} disabled={busy || numbers.length >= 90}>
+                    {busy ? "Attendi…" : numbers.length >= 90 ? "Numeri finiti" : "Estrai un numero"}
+                </button>
+                {message && <p role="alert">{message}</p>}
+                {PRIZE_KEYS.map((key, i) => {
+                    const p = prizes[key];
+                    return p && p.count > p.limit
+                        ? <p key={key} role="alert"><strong>{PRIZES[i]}</strong>: {p.count} vincitori su {p.limit} posti, rifiutane {p.count - p.limit}</p>
+                        : null;
+                })}
+                <p><a href={ADMIN_URL} target="_blank" rel="noreferrer">Apri l'admin per accedere o gestire i dati</a></p>
+            </div>
+
+            <div className="xm-projector">
+                <LatestBall numbers={numbers}/>
+                <section className="xm-panel"><h2>Tabellone · {numbers.length} di 90</h2><Board numbers={numbers}/></section>
+            </div>
+
+            <div className="xm-projector">
+                <Winners winners={winners} denied={denied} onDecline={decline} all/>
+                <section className="xm-panel">
+                    <h2>Iscrivi uno studente</h2>
+                    <form className="xm-form" onSubmit={addPlayer}>
+                        <input aria-label="Nome" placeholder="Nome e cognome" value={name} onChange={(e) => setName(e.target.value)}/>
+                        <input aria-label="Numero di cartelle" type="number" min={1} value={howMany}
+                               onChange={(e) => setHowMany(Number(e.target.value))}/>
+                        <button className="xm-button" disabled={busy || !name.trim()}>Iscrivi</button>
+                    </form>
+                </section>
+            </div>
+            </div>
+        </main>
+    );
+};
+
+export default Regia;

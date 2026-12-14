@@ -1,266 +1,173 @@
-import React, { useState, useEffect, useCallback, FormEvent } from "react";
-import {
-    BingoCardSchema,
-    BingoBallSchema,
-    BingoBall,
-    BingoCardType,
-    BingoCell,
-} from "../../types/bingo";
-import {
-    API_URL_BINGO_CARDS_LIST,
-    API_URL_BINGO_BALLS_LIST,
-} from "../../constants";
-import { z } from "zod";
-import { useDataFetching } from "../../hooks/dataFetcher";
+import React, {FormEvent, useEffect, useMemo, useRef, useState} from "react";
+import {z} from "zod";
+import {BingoBall, BingoBallSchema, BingoCardSchema, BingoCardType} from "../../types/bingo";
+import {API_URL_BINGO_BALLS_LIST, API_URL_BINGO_CARDS_LIST} from "../../constants";
+import {useDataFetching} from "../../hooks/dataFetcher";
 import {BingoCard} from "../index.ts";
+import {Board, LatestBall, Prizes, PRIZE_KEYS, PRIZES, useFit, usePrizeStatus, useWinners, Winners, WinPopup} from "../Game/Game.tsx";
+
+const REFRESH_MS = 5000;
+const STORAGE_KEY = "tombola-aup-player-id";
+
+/** L'ID salvato sul dispositivo: serve a non doverlo reinserire se si ricarica la pagina o si cambia app */
+function loadSavedId(): string | null {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved && /^\d{6}$/.test(saved) ? saved : null;
+    } catch {
+        return null;   // memoria del browser non disponibile (navigazione privata, ecc.)
+    }
+}
+
+function saveId(id: string | null) {
+    try {
+        if (id) localStorage.setItem(STORAGE_KEY, id);
+        else localStorage.removeItem(STORAGE_KEY);
+    } catch {
+        // niente da fare: si dovrà reinserire l'ID
+    }
+}
+
+/** Numeri usciti, dal primo all'ultimo, aggiornati ogni pochi secondi. */
+export function useDrawnNumbers() {
+    const {data, error, mutate} = useDataFetching<BingoBall[]>(API_URL_BINGO_BALLS_LIST, z.array(BingoBallSchema));
+    useEffect(() => {
+        const id = setInterval(() => void mutate(), REFRESH_MS);
+        return () => clearInterval(id);
+    }, [mutate]);
+    // L'ordine di estrazione arriva già dal backend (la data è in un formato che il browser non sa ordinare)
+    const numbers = useMemo(() => (data ?? []).map((b) => b.number), [data]);
+    return {numbers, error, ready: data !== undefined, refresh: mutate};
+}
+
+/** 0 = niente, 1 = ambo ... 4 = cinquina, 5 = tombola */
+function prizeLevel(cards: BingoCardType[]): number {
+    let level = 0;
+    for (const {card} of cards) {
+        for (const row of card) {
+            const hits = row.filter((c) => c.crossed_out && c.number !== "0").length;
+            if (hits >= 2) level = Math.max(level, Math.min(hits, 5) - 1);
+        }
+        if (card.every((row) => row.every((c) => c.number === "0" || c.crossed_out))) level = 5;
+    }
+    return level;
+}
+
+export const Projector: React.FC = () => {
+    const {numbers, error} = useDrawnNumbers();
+    const {winners, denied} = useWinners();
+    const content = useFit();
+    return (
+        <main className="xm-page">
+            <div className="xm-fit" ref={content}>
+                {error && <p className="xm-center">Connessione con il server assente, riprovo…</p>}
+                <div className="xm-projector">
+                    <div className="xm-column">
+                        <LatestBall numbers={numbers}/>
+                        <Winners winners={winners} denied={denied}/>
+                    </div>
+                    <section className="xm-panel"><h2>Tabellone · {numbers.length} di 90</h2><Board numbers={numbers}/></section>
+                </div>
+            </div>
+        </main>
+    );
+};
 
 const BingoCardsList: React.FC = () => {
-    // Local state for the search term (player ID) and visibility of the tombola popup
-    const [searchTerm, setSearchTerm] = useState<string>("");
-    const [playerId, setPlayerId] = useState<string | null>(null); // Player ID state
-    const [visible, setVisible] = useState<boolean>(false); // Popup visibility state
+    const [searchTerm, setSearchTerm] = useState(() => loadSavedId() ?? "");
+    const [playerId, setPlayerId] = useState<string | null>(loadSavedId);
+    const [win, setWin] = useState<string | null>(null);
+    const seenWon = useRef<{ id: string; won: boolean[] } | null>(null);
 
-    /**
-     * Construct the Bingo Cards API URL with playerId as a query parameter.
-     * If playerId is not set, the URL is null to prevent fetching.
-     */
-    const bingoCardsUrl = playerId
-        ? `${API_URL_BINGO_CARDS_LIST}?search=${playerId}`
-        : null;
-
-    /**
-     * Hook to fetch Bingo Cards data.
-     * The fetch is conditional based on the presence of playerId.
-     */
-    const {
-        data: bingoCardsData,
-        error: bingoCardsError,
-        isLoading: bingoCardsLoading,
-        mutate: mutateBingoCards,
-    } = useDataFetching<BingoCardType[]>(bingoCardsUrl, z.array(BingoCardSchema));
-
-    /**
-     * Hook to fetch Bingo Balls data.
-     */
-    const {
-        data: bingoBallsData,
-        error: bingoBallsError,
-        isLoading: bingoBallsLoading,
-        mutate: mutateBingoBalls,
-    } = useDataFetching<BingoBall[]>(API_URL_BINGO_BALLS_LIST, z.array(BingoBallSchema));
-
-    /**
-     * Function to load Bingo Cards data by setting the playerId.
-     * This triggers the useDataFetching hook to fetch data with the new playerId.
-     */
-    const loadData = useCallback(() => {
-        setPlayerId(searchTerm.trim());
-        // No need to call mutateBingoCards() here as setting playerId will trigger a refetch
-    }, [searchTerm]);
-
-    /**
-     * Function to update Bingo Cards based on the numbers extracted.
-     * This function marks the numbers as crossed out and checks for tombola.
-     * @param ballNumbers - Array of numbers that have been drawn.
-     */
-    const updateCardData = useCallback(
-        (ballNumbers: string[]) => {
-            if (bingoCardsData && bingoBallsData) {
-                let tombola = true;
-
-                // Update each card based on the drawn ball numbers
-                const updatedCards = bingoCardsData.map((whole_card) => {
-                    const updatedCard: BingoCardType = { ...whole_card };
-                    updatedCard.card = updatedCard.card.map((row: BingoCell[]) =>
-                        row.map((cell) => {
-                            if (
-                                !cell.crossed_out &&
-                                ballNumbers.includes(cell.number) &&
-                                cell.number !== "0"
-                            ) {
-                                return { ...cell, crossed_out: true };
-                            }
-                            if (!cell.crossed_out && cell.number !== "0") {
-                                tombola = false;
-                            }
-                            return cell;
-                        })
-                    );
-                    return updatedCard;
-                });
-
-                // If all relevant numbers are crossed out, show the tombola popup
-                if (tombola) {
-                    setVisible(true);
-                }
-
-                // Update the Bingo Cards data without revalidating
-                mutateBingoCards(updatedCards, false)
-                    .then(() => {
-                        console.log("Bingo Cards data updated successfully.");
-                    })
-                    .catch((error) => {
-                        console.error("Error updating Bingo Cards data:", error);
-                    });
-            }
-        },
-        [bingoCardsData, bingoBallsData, mutateBingoCards]
+    const {numbers, error: ballsError} = useDrawnNumbers();
+    const {data, error: cardsError, isLoading, mutate} = useDataFetching<BingoCardType[]>(
+        playerId ? `${API_URL_BINGO_CARDS_LIST}?player_id=${encodeURIComponent(playerId)}` : null,
+        z.array(BingoCardSchema)
     );
 
-    /**
-     * Effect to update Bingo Cards whenever Bingo Balls data changes.
-     * Ensures that the cards are updated based on the latest drawn numbers.
-     */
+    const cards = useMemo(() => {
+        const drawn = new Set(numbers.map(String));
+        return (data ?? []).map((c) => ({
+            ...c,
+            card: c.card.map((row) => row.map((cell) => ({...cell, crossed_out: cell.crossed_out || drawn.has(cell.number)}))),
+        }));
+    }, [data, numbers]);
+
+    const level = prizeLevel(cards);
+    const {status: prizeStatus} = usePrizeStatus(playerId);
+
+    // Festeggia solo quando il server registra una vittoria vera (non i numeri sulle cartelle) mentre si sta giocando
     useEffect(() => {
-        if (bingoBallsData && playerId) {
-            const ballNumbers = bingoBallsData.map((ball) => ball.number.toString());
-            updateCardData(ballNumbers);
+        if (!playerId || Object.keys(prizeStatus).length === 0) return;
+        const won = PRIZE_KEYS.map((key) => !!prizeStatus[key]?.won);
+        const before = seenWon.current;
+        if (before?.id === playerId) {
+            const newly = won.findIndex((w, i) => w && !before.won[i]);
+            if (newly >= 0) setWin(PRIZES[newly]);
         }
-    }, [bingoBallsData, updateCardData, playerId]);
+        seenWon.current = {id: playerId, won};
+    }, [playerId, prizeStatus]);
 
-    /**
-     * Effect to set up an interval for fetching new Bingo Balls every 20 seconds.
-     * Ensures that the latest balls are fetched periodically.
-     */
-    useEffect(() => {
-        const intervalId = setInterval(() => {
-            mutateBingoBalls()
-                .then(() => {
-                    console.log("Bingo Balls data revalidated successfully.");
-                })
-                .catch((error) => {
-                    console.error("Error revalidating Bingo Balls data:", error);
-                });
-        }, 20000); // 20 seconds
-
-        return () => clearInterval(intervalId); // Cleanup on unmount
-    }, [mutateBingoBalls]);
-
-    /**
-     * Handler for the search form submission.
-     * Validates the search term and triggers data loading.
-     * @param event - Form event.
-     */
-    const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const submit = (event: FormEvent) => {
         event.preventDefault();
-        if (searchTerm.trim() !== "" && searchTerm.trim().length === 6) {
-            loadData();
-        }
+        const id = searchTerm.trim();
+        if (id.length !== 6) return;
+        setWin(null);
+        setPlayerId(id);
+        saveId(id);
+        void mutate();
     };
 
-    /**
-     * Handler for changes in the search input field.
-     * Updates the searchTerm state as the user types.
-     * @param event - Change event.
-     */
-    const handleSearchChange = (
-        event: React.ChangeEvent<HTMLInputElement>
-    ) => {
-        setSearchTerm(event.target.value);
+    const changeId = () => {
+        saveId(null);
+        seenWon.current = null;
+        setWin(null);
+        setPlayerId(null);
+        setSearchTerm("");
     };
 
-    /**
-     * Render Bingo Cards if data is available.
-     * Maps each card to the BingoCard component.
-     */
-    const bingoCards = bingoCardsData?.map((card) => (
-        <BingoCard
-            key={card.card_id} // Unique identifier for each card
-            card={card}
-            visible={visible}
-            onClose={() => setVisible(false)}
-        />
-    ));
-
-    /**
-     * Render error message if there's an error in fetching data.
-     * Provides a Retry button to attempt fetching again.
-     */
-    if (bingoCardsError || bingoBallsError) {
-        return (
-            <div className="container mx-auto p-4">
-                <form
-                    onSubmit={handleSearchSubmit}
-                    className="flex flex-col sm:flex-row items-center mb-4"
-                >
-                    <input
-                        className="border border-gray-300 text-black rounded py-2 px-4 focus:outline-blue-500 focus:ring-2 focus:ring-blue-500"
-                        type="text"
-                        placeholder="Enter your ID (6 characters)..."
-                        value={searchTerm}
-                        onChange={handleSearchChange}
-                        maxLength={6}
-                    />
-                    <button
-                        className="mt-2 sm:mt-0 sm:ml-2 bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-700 transition-colors duration-200"
-                        type="submit"
-                        disabled={searchTerm.trim().length !== 6}
-                    >
-                        Search
-                    </button>
-                </form>
-                <p className="text-red-500">
-                    There was an error loading the cards.
-                    {bingoCardsError && <span> {String(bingoCardsError)}</span>}
-                </p>
-                <button
-                    onClick={loadData}
-                    className="mt-4 bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-700 transition-colors duration-200"
-                >
-                    Retry
-                </button>
-            </div>
-        );
-    }
-
-    /**
-     * Render a loading spinner while data is being fetched.
-     * Enhances user experience by indicating ongoing processes.
-     */
-    if (bingoCardsLoading || bingoBallsLoading) {
-        return (
-            <div className="flex justify-center items-center h-screen">
-                <div className="loader ease-linear rounded-full border-8 border-t-8 border-gray-200 h-16 w-16"></div>
-            </div>
-        );
-    }
-
-    /**
-     * Main render of the component.
-     * Displays the search form, bingo cards, and footer with social icons.
-     */
     return (
-        <div className="container mx-auto p-4">
-            <form
-                onSubmit={handleSearchSubmit}
-                className="flex flex-col sm:flex-row items-center mb-4 justify-center"
-            >
-                <input
-                    className="border border-gray-300 text-black rounded py-2 px-4 focus:outline-blue-500 focus:ring-2 focus:ring-blue-500"
-                    type="text"
-                    placeholder="Enter your ID (6 characters)..."
-                    value={searchTerm}
-                    onChange={handleSearchChange}
-                    maxLength={6}
-                />
-                <button
-                    className="mt-2 sm:mt-0 sm:ml-2 bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-700 transition-colors duration-200"
-                    type="submit"
-                    disabled={searchTerm.trim().length !== 6}
-                >
-                    Search
-                </button>
-            </form>
+        <main className="xm-page">
+            <section className="xm-panel">
+                <h2>{playerId ? `Stai giocando con l'ID ${playerId}` : "Inserisci il tuo ID per scoprire le cartelle"}</h2>
+                <form className="xm-form" onSubmit={submit}>
+                    <input aria-label="ID giocatore" inputMode="numeric" maxLength={6} placeholder="000000"
+                           value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
+                    <button className="xm-button" type="submit" disabled={searchTerm.trim().length !== 6}>Entra in gioco</button>
+                    {playerId && <button className="xm-button" type="button" onClick={changeId}>Cambia ID</button>}
+                </form>
+            </section>
 
-            <div className="flex flex-wrap justify-center">
-                {bingoCards && bingoCards.length > 0 ? (
-                    bingoCards
-                ) : (
-                    playerId && <p className="text-gray-600">No cards found.</p> // Only show message if playerId is set
-                )}
+            {(ballsError || cardsError) && (
+                <p className="xm-center" role="alert">Non riesco a collegarmi al server. Riprovo tra poco…</p>
+            )}
+
+            <div className="xm-layout">
+                <div className="xm-side">
+                <div className="xm-area-ball"><LatestBall numbers={numbers}/></div>
+                <div className="xm-area-extra">
+                    {cards.length > 0 && <Prizes level={level} status={prizeStatus}/>}
+                    <details className="xm-panel">
+                        <summary>Tabellone · {numbers.length} di 90 numeri usciti</summary>
+                        <Board numbers={numbers}/>
+                    </details>
+                </div>
+                </div>
+
+                <div className="xm-area-cards">
+                    {!playerId && <p className="xm-panel xm-center">Qui compariranno le tue cartelle.</p>}
+                    {isLoading && <p className="xm-center">Carico le cartelle…</p>}
+                    {data && cards.length === 0 && <p className="xm-center">Nessuna cartella trovata per questo ID.</p>}
+                    <div className="xm-cards">
+                        {cards.map((card) => (
+                            <BingoCard key={card.card_id} card={card} visible={false} onClose={() => setWin(null)}/>
+                        ))}
+                    </div>
+                </div>
             </div>
 
-        </div>
+            {win && <WinPopup prize={win} onClose={() => setWin(null)}/>}
+        </main>
     );
 };
 
