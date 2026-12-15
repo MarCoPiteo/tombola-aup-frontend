@@ -27,6 +27,7 @@ const Regia: React.FC = () => {
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState("");
+    const [matricola, setMatricola] = useState("");
     const [howMany, setHowMany] = useState(1);
 
     const {winners, denied, refresh: loadWinners} = useWinners(true);
@@ -61,9 +62,15 @@ const Regia: React.FC = () => {
     const addPlayer = (event: FormEvent) => {
         event.preventDefault();
         void run(async () => {
-            const player = await api("player-create", {username: name.trim(), numero_di_cartelle: howMany});
+            // la matricola è facoltativa: se è vuota non la mandiamo (un testo vuoto andrebbe in conflitto con l'unicità)
+            const player = await api("player-create", {
+                username: name.trim(),
+                numero_di_cartelle: howMany,
+                ...(matricola.trim() && {numero_matricola: matricola.trim()}),
+            });
             setMessage(`${name.trim()} iscritto. ID da consegnare: ${player.player_id}`);
             setName("");
+            setMatricola("");
         });
     };
 
@@ -95,6 +102,8 @@ const Regia: React.FC = () => {
                     <h2>Iscrivi uno studente</h2>
                     <form className="xm-form" onSubmit={addPlayer}>
                         <input aria-label="Nome" placeholder="Nome e cognome" value={name} onChange={(e) => setName(e.target.value)}/>
+                        <input aria-label="Matricola" placeholder="Matricola (facoltativa)" value={matricola}
+                               onChange={(e) => setMatricola(e.target.value)}/>
                         <input aria-label="Numero di cartelle" type="number" min={1} value={howMany}
                                onChange={(e) => setHowMany(Number(e.target.value))}/>
                         <button className="xm-button" disabled={busy || !name.trim()}>Iscrivi</button>

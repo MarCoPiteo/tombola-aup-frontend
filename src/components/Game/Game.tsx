@@ -114,6 +114,12 @@ export const WinPopup: React.FC<{ prize: string; onClose: () => void }> = ({priz
 
 type Winner = Record<string, unknown>;
 
+/** Matricola del giocatore, se il backend la manda (solo l'admin riceve i vincitori) */
+function matricolaOf(player: unknown): string {
+    const m = player && typeof player === "object" ? (player as Record<string, unknown>).numero_matricola : null;
+    return m ? String(m) : "";
+}
+
 /** Mostra un valore anche se il backend manda un oggetto annidato o solo un numero */
 function label(value: unknown): string {
     if (value && typeof value === "object") {
@@ -169,7 +175,7 @@ export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?:
                 <ul className={all ? "xm-winners-all" : undefined}>
                     {(all ? sortedWinners(winners) : recentWinners(winners)).map((w, i) => (
                         <li key={i}>
-                            <strong>{label(w.type_of_win)}</strong> · giocatore {label(w.player)} · cartella {label(w.card)}
+                            <strong>{label(w.type_of_win)}</strong> · giocatore {label(w.player)}{onDecline && matricolaOf(w.player) ? ` (matr. ${matricolaOf(w.player)})` : ""} · cartella {label(w.card)}
                             {onDecline && typeof w.id === "number" && (
                                 <button className="xm-button" style={{padding: "2px 12px", marginLeft: 8, fontSize: "0.8em"}}
                                         onClick={() => onDecline(w.id as number)}>Rifiuta</button>
