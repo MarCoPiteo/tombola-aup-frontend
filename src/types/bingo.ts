@@ -12,6 +12,7 @@ export type BingoCell = z.infer<typeof BingoCellSchema>;
 export const BingoCardSchema = z.object({
   card_id: z.number(),
   card: z.array(z.array(BingoCellSchema)),
+  accesso: z.string().optional(),
 });
 
 export type BingoCardType = z.infer<typeof BingoCardSchema>;

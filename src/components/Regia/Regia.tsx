@@ -18,7 +18,12 @@ async function api(path: string, body?: object) {
         const detail = await response.text();
         throw new Error(`Accesso negato. Entra nell'admin e ricarica. (${detail.slice(0, 150)})`);
     }
-    if (!response.ok) throw new Error(`Errore ${response.status}: ${(await response.text()).slice(0, 150)}`);
+    if (!response.ok) {
+        const detail = await response.text();
+        // errore di validazione sulla matricola (già usata): messaggio leggibile invece del JSON grezzo
+        if (response.status === 400 && detail.includes("numero_matricola")) throw new Error("Questa matricola è già iscritta.");
+        throw new Error(`Errore ${response.status}: ${detail.slice(0, 150)}`);
+    }
     return response.json();
 }
 

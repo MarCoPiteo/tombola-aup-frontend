@@ -94,6 +94,9 @@ const BingoCardsList: React.FC = () => {
     }, [data, numbers]);
 
     const level = prizeLevel(cards);
+    // il server dice se il codice scritto era un ID o una matricola (finché non arriva: "il codice")
+    const access = data?.[0]?.accesso;
+    const accessLabel = access === "matricola" ? "la matricola" : access === "ID" ? "l'ID" : "il codice";
     const {status: prizeStatus} = usePrizeStatus(playerId);
 
     // Festeggia solo quando il server registra una vittoria vera (non i numeri sulle cartelle) mentre si sta giocando
@@ -129,12 +132,12 @@ const BingoCardsList: React.FC = () => {
     return (
         <main className="xm-page">
             <section className="xm-panel">
-                <h2>{playerId ? `Stai giocando con l'ID ${playerId}` : "Inserisci il tuo ID o la tua matricola per scoprire le cartelle"}</h2>
+                <h2>{playerId ? `Stai giocando con ${accessLabel} ${playerId}` : "Inserisci il tuo ID o la tua matricola per scoprire le cartelle"}</h2>
                 <form className="xm-form" onSubmit={submit}>
                     <input aria-label="ID o matricola" maxLength={20} placeholder="ID o matricola"
                            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
                     <button className="xm-button" type="submit" disabled={!searchTerm.trim()}>Entra in gioco</button>
-                    {playerId && <button className="xm-button" type="button" onClick={changeId}>Cambia ID</button>}
+                    {playerId && <button className="xm-button" type="button" onClick={changeId}>Cambia ID o matricola</button>}
                 </form>
             </section>
 
