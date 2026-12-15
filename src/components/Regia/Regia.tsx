@@ -68,7 +68,10 @@ const Regia: React.FC = () => {
                 numero_di_cartelle: howMany,
                 ...(matricola.trim() && {numero_matricola: matricola.trim()}),
             });
-            setMessage(`${name.trim()} iscritto. ID da consegnare: ${player.player_id}`);
+            // se la matricola coincideva con l'ID di un altro giocatore, è cambiato quell'ID: va ridato
+            const changed = ((player.id_cambiati ?? []) as { username: string; vecchio: string; nuovo: string }[])
+                .map((c) => ` ATTENZIONE: l'ID di ${c.username} è cambiato da ${c.vecchio} a ${c.nuovo}.`).join("");
+            setMessage(`${name.trim()} iscritto. ID da consegnare: ${player.player_id}.${changed}`);
             setName("");
             setMatricola("");
         });

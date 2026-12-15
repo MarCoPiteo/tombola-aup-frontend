@@ -111,7 +111,7 @@ const BingoCardsList: React.FC = () => {
     const submit = (event: FormEvent) => {
         event.preventDefault();
         const id = searchTerm.trim();
-        if (id.length !== 6) return;
+        if (!id) return;
         setWin(null);
         setPlayerId(id);
         saveId(id);
@@ -129,11 +129,11 @@ const BingoCardsList: React.FC = () => {
     return (
         <main className="xm-page">
             <section className="xm-panel">
-                <h2>{playerId ? `Stai giocando con l'ID ${playerId}` : "Inserisci il tuo ID per scoprire le cartelle"}</h2>
+                <h2>{playerId ? `Stai giocando con l'ID ${playerId}` : "Inserisci il tuo ID o la tua matricola per scoprire le cartelle"}</h2>
                 <form className="xm-form" onSubmit={submit}>
-                    <input aria-label="ID giocatore" inputMode="numeric" maxLength={6} placeholder="000000"
+                    <input aria-label="ID o matricola" maxLength={20} placeholder="ID o matricola"
                            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
-                    <button className="xm-button" type="submit" disabled={searchTerm.trim().length !== 6}>Entra in gioco</button>
+                    <button className="xm-button" type="submit" disabled={!searchTerm.trim()}>Entra in gioco</button>
                     {playerId && <button className="xm-button" type="button" onClick={changeId}>Cambia ID</button>}
                 </form>
             </section>
@@ -157,7 +157,7 @@ const BingoCardsList: React.FC = () => {
                 <div className="xm-area-cards">
                     {!playerId && <p className="xm-panel xm-center">Qui compariranno le tue cartelle.</p>}
                     {isLoading && <p className="xm-center">Carico le cartelle…</p>}
-                    {data && cards.length === 0 && <p className="xm-center">Nessuna cartella trovata per questo ID.</p>}
+                    {data && cards.length === 0 && <p className="xm-center">Nessuna cartella trovata per questo ID o matricola.</p>}
                     <div className="xm-cards">
                         {cards.map((card) => (
                             <BingoCard key={card.card_id} card={card} visible={false} onClose={() => setWin(null)}/>
