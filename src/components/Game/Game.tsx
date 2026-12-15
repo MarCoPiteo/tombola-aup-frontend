@@ -129,7 +129,7 @@ export function useWinners(latestOnly = false) {
     const [denied, setDenied] = useState(false);
     const refresh = useCallback(async () => {
         try {
-            const response = await fetch(`${API_APP_URL}/winners-list/${latestOnly ? "?latest=1" : ""}`);
+            const response = await fetch(`${API_APP_URL}/winners-list/${latestOnly ? "?latest=1" : ""}`, {credentials: "include"});
             setDenied(response.status === 401 || response.status === 403);
             if (response.ok) setWinners(await response.json());
         } catch {

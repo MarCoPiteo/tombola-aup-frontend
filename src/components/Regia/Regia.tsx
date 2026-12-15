@@ -6,10 +6,13 @@ import {useDrawnNumbers} from "../BingoCardsList/BingoCardsList.tsx";
 // Funziona dopo l'accesso su http://localhost:8000/admin/ nello stesso browser
 async function api(path: string, body?: object) {
     const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? "";
-    const response = await fetch(`${API_APP_URL}/${path}/`, body && {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": token},
-        body: JSON.stringify(body),
+    const response = await fetch(`${API_APP_URL}/${path}/`, {
+        credentials: "include",   // manda i cookie di accesso anche quando le API stanno su un altro indirizzo
+        ...(body && {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": token},
+            body: JSON.stringify(body),
+        }),
     });
     if (response.status === 401 || response.status === 403) {
         const detail = await response.text();
