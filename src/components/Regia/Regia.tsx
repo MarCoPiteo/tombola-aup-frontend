@@ -24,7 +24,7 @@ async function api(path: string, body?: object) {
         if (response.status === 400 && detail.includes("numero_matricola")) throw new Error("Questa matricola è già iscritta.");
         // 409: il server chiede di rifiutare prima i vincitori in più (messaggio già leggibile)
         const reason = (() => { try { return JSON.parse(detail).detail as string | undefined; } catch { return undefined; } })();
-        if (response.status === 409 && reason) throw new Error(reason);
+        if ((response.status === 409 || response.status === 404) && reason) throw new Error(reason);
         throw new Error(`Errore ${response.status}: ${detail.slice(0, 150)}`);
     }
     return response.json();
@@ -36,6 +36,8 @@ const Regia: React.FC = () => {
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState("");
     const [matricola, setMatricola] = useState("");
+    const [addCode, setAddCode] = useState("");
+    const [addHow, setAddHow] = useState(1);
     const [howMany, setHowMany] = useState(1);
 
     const {winners, denied, refresh: loadWinners} = useWinners(true);
@@ -87,6 +89,15 @@ const Regia: React.FC = () => {
         });
     };
 
+    const addCards = (event: FormEvent) => {
+        event.preventDefault();
+        void run(async () => {
+            const result = await api("player-add-cards", {player: addCode.trim(), numero_di_cartelle: addHow});
+            setMessage(`${result.username}: aggiunte ${addHow} cartelle, ora ne ha ${result.cartelle}.`);
+            setAddCode("");
+        });
+    };
+
     return (
         <main className="xm-page">
             <div className="xm-fit" ref={content}>
@@ -120,6 +131,14 @@ const Regia: React.FC = () => {
                         <input aria-label="Numero di cartelle" type="number" min={1} value={howMany}
                                onChange={(e) => setHowMany(Number(e.target.value))}/>
                         <button className="xm-button" disabled={busy || !name.trim()}>Iscrivi</button>
+                    </form>
+                    <h2 style={{marginTop: 20}}>Aggiungi cartelle a uno studente</h2>
+                    <form className="xm-form" onSubmit={addCards}>
+                        <input aria-label="ID o matricola" placeholder="ID o matricola" value={addCode}
+                               onChange={(e) => setAddCode(e.target.value)}/>
+                        <input aria-label="Cartelle da aggiungere" type="number" min={1} value={addHow}
+                               onChange={(e) => setAddHow(Number(e.target.value))}/>
+                        <button className="xm-button" disabled={busy || !addCode.trim() || addHow < 1}>Aggiungi</button>
                     </form>
                 </section>
             </div>
