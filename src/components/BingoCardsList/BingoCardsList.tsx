@@ -56,6 +56,7 @@ function prizeLevel(cards: BingoCardType[]): number {
 export const Projector: React.FC = () => {
     const {numbers, error} = useDrawnNumbers();
     const {winners, denied} = useWinners(false, true);   // proiettore: niente nomi né matricole
+    const {status: prizeStatus} = usePrizeStatus(null, true);
     const content = useFit();
     return (
         <main className="xm-page">
@@ -64,7 +65,7 @@ export const Projector: React.FC = () => {
                 <div className="xm-projector">
                     <div className="xm-column">
                         <LatestBall numbers={numbers}/>
-                        <Winners winners={winners} denied={denied}/>
+                        <Winners winners={winners} denied={denied} counts={prizeStatus}/>
                     </div>
                     <section className="xm-panel"><h2>Tabellone · {numbers.length} di 90</h2><Board numbers={numbers}/></section>
                 </div>

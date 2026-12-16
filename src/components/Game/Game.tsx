@@ -169,10 +169,19 @@ function sortedWinners(winners: Winner[]): Winner[] {
 
 const recentWinners = (winners: Winner[]) => sortedWinners(winners).slice(0, MAX_WINNERS_SHOWN);
 
-/** all = elenco completo con scorrimento (per la Regia, che deve poter rifiutare chiunque); altrimenti solo gli ultimi 5 */
-export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean }> = ({winners, denied, onDecline, all}) => (
+/** all = elenco completo con scorrimento (per la Regia, che deve poter rifiutare chiunque); altrimenti solo gli ultimi 5.
+ *  counts = (proiettore) a sinistra quanti premi sono stati assegnati su quanti posti, a destra l'elenco. */
+export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean; counts?: PrizeStatus }> = ({winners, denied, onDecline, all, counts}) => (
     <section className="xm-panel">
         <h2>{all ? "Vincitori dell'ultimo numero" : "Vincitori"}{all && winners.length > 0 ? ` · ${winners.length}` : ""}</h2>
+        <div style={counts ? {display: "grid", gridTemplateColumns: "auto 1fr", gap: "0 28px", alignItems: "start"} : undefined}>
+        {counts && Object.keys(counts).length > 0 && (
+            <ul>
+                {PRIZE_KEYS.map((key, i) => counts[key] && (
+                    <li key={key}><strong>{PRIZES[i]}</strong> {counts[key].count}/{counts[key].limit}</li>
+                ))}
+            </ul>
+        )}
         {denied ? <p className="xm-center">Accedi all'admin per vedere i vincitori.</p>
             : winners.length === 0 ? <p className="xm-center">{all ? "Nessun vincitore con l'ultimo numero." : "Ancora nessuno."}</p> : (
                 <ul className={all ? "xm-winners-all" : undefined}>
@@ -187,6 +196,7 @@ export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?:
                     ))}
                 </ul>
             )}
+        </div>
     </section>
 );
 
