@@ -55,7 +55,7 @@ function prizeLevel(cards: BingoCardType[]): number {
 
 export const Projector: React.FC = () => {
     const {numbers, error} = useDrawnNumbers();
-    const {winners, denied} = useWinners();
+    const {winners, denied} = useWinners(false, true);   // proiettore: niente nomi né matricole
     const content = useFit();
     return (
         <main className="xm-page">

@@ -129,19 +129,22 @@ function label(value: unknown): string {
     return String(value ?? "?");
 }
 
-/** Elenco vincitori, aggiornato ogni 5 secondi. Richiede l'accesso all'admin nello stesso browser. */
-export function useWinners(latestOnly = false) {
+/** Elenco vincitori, aggiornato ogni 5 secondi. Richiede l'accesso all'admin nello stesso browser.
+ *  anonymous = elenco pubblico per il proiettore: solo premio e numero di cartella, senza nomi né matricole. */
+export function useWinners(latestOnly = false, anonymous = false) {
     const [winners, setWinners] = useState<Winner[]>([]);
     const [denied, setDenied] = useState(false);
     const refresh = useCallback(async () => {
         try {
-            const response = await fetch(`${API_APP_URL}/winners-list/${latestOnly ? "?latest=1" : ""}`, {credentials: "include"});
-            setDenied(response.status === 401 || response.status === 403);
+            const response = anonymous
+                ? await fetch(`${API_APP_URL}/winners-public/`)
+                : await fetch(`${API_APP_URL}/winners-list/${latestOnly ? "?latest=1" : ""}`, {credentials: "include"});
+            setDenied(!anonymous && (response.status === 401 || response.status === 403));
             if (response.ok) setWinners(await response.json());
         } catch {
             // server non raggiungibile: si riprova al giro successivo
         }
-    }, [latestOnly]);
+    }, [latestOnly, anonymous]);
     useEffect(() => {
         void refresh();
         const id = setInterval(() => void refresh(), 5000);
@@ -175,7 +178,7 @@ export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?:
                 <ul className={all ? "xm-winners-all" : undefined}>
                     {(all ? sortedWinners(winners) : recentWinners(winners)).map((w, i) => (
                         <li key={i}>
-                            <strong>{label(w.type_of_win)}</strong> · giocatore {label(w.player)}{onDecline && matricolaOf(w.player) ? ` (matr. ${matricolaOf(w.player)})` : ""} · cartella {label(w.card)}
+                            <strong>{label(w.type_of_win)}</strong>{w.player !== undefined && <> · giocatore {label(w.player)}{onDecline && matricolaOf(w.player) ? ` (matr. ${matricolaOf(w.player)})` : ""}</>} · cartella {label(w.card)}
                             {onDecline && typeof w.id === "number" && (
                                 <button className="xm-button" style={{padding: "2px 12px", marginLeft: 8, fontSize: "0.8em"}}
                                         onClick={() => onDecline(w.id as number)}>Rifiuta</button>
