@@ -36,11 +36,12 @@ const Regia: React.FC = () => {
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState("");
     const [matricola, setMatricola] = useState("");
+    const [showAll, setShowAll] = useState(false);
     const [addCode, setAddCode] = useState("");
     const [addHow, setAddHow] = useState(1);
     const [howMany, setHowMany] = useState(1);
 
-    const {winners, denied, refresh: loadWinners} = useWinners(true);
+    const {winners, denied, refresh: loadWinners} = useWinners(!showAll);
     const {status: prizes, refresh: refreshPrizes} = usePrizeStatus(null, true);
     const content = useFit();
     // vincitori in più dei posti: finché non si rifiutano, non si può estrarre
@@ -121,7 +122,10 @@ const Regia: React.FC = () => {
             </div>
 
             <div className="xm-projector">
-                <Winners winners={winners} denied={denied} onDecline={decline} all/>
+                <Winners winners={winners} denied={denied} onDecline={decline} all everyone={showAll}/>
+                <label style={{display: "block", margin: "6px 0"}}>
+                    <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)}/> Mostra tutti i vincitori (per rifiutare un premio di prima)
+                </label>
                 <section className="xm-panel">
                     <h2>Iscrivi uno studente</h2>
                     <form className="xm-form" onSubmit={addPlayer}>

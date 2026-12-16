@@ -186,9 +186,9 @@ const recentWinners = (winners: Winner[]) => sortedWinners(winners).slice(0, MAX
 
 /** all = elenco completo con scorrimento (per la Regia, che deve poter rifiutare chiunque); altrimenti solo gli ultimi 5.
  *  counts = (proiettore) a sinistra quanti premi sono stati assegnati su quanti posti, a destra l'elenco. */
-export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean; counts?: PrizeStatus }> = ({winners, denied, onDecline, all, counts}) => (
+export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean; everyone?: boolean; counts?: PrizeStatus }> = ({winners, denied, onDecline, all, everyone, counts}) => (
     <section className="xm-panel">
-        <h2>{all ? "Vincitori dell'ultimo numero" : "Vincitori"}{all && winners.length > 0 ? ` · ${winners.length}` : ""}</h2>
+        <h2>{all ? (everyone ? "Tutti i vincitori" : "Vincitori dell'ultimo numero") : "Vincitori"}{all && winners.length > 0 ? ` · ${winners.length}` : ""}</h2>
         <div style={counts ? {display: "grid", gridTemplateColumns: "auto 1fr", gap: "0 28px", alignItems: "start"} : undefined}>
         {counts && Object.keys(counts).length > 0 && (
             <ul>
@@ -198,7 +198,7 @@ export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?:
             </ul>
         )}
         {denied ? <p className="xm-center">Accedi all'admin per vedere i vincitori.</p>
-            : winners.length === 0 ? <p className="xm-center">{all ? "Nessun vincitore con l'ultimo numero." : "Ancora nessuno."}</p> : (
+            : winners.length === 0 ? <p className="xm-center">{all ? (everyone ? "Ancora nessun vincitore." : "Nessun vincitore con l'ultimo numero.") : "Ancora nessuno."}</p> : (
                 <ul className={all ? "xm-winners-all" : undefined}>
                     {(all ? sortedWinners(winners) : recentWinners(winners)).map((w, i) => (
                         <li key={i}>
