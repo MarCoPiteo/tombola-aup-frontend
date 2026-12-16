@@ -186,7 +186,7 @@ const recentWinners = (winners: Winner[]) => sortedWinners(winners).slice(0, MAX
 
 /** all = elenco completo con scorrimento (per la Regia, che deve poter rifiutare chiunque); altrimenti solo gli ultimi 5.
  *  counts = (proiettore) a sinistra quanti premi sono stati assegnati su quanti posti, a destra l'elenco. */
-export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean; everyone?: boolean; counts?: PrizeStatus }> = ({winners, denied, onDecline, all, everyone, counts}) => (
+export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?: (id: number) => void; all?: boolean; everyone?: boolean; footer?: React.ReactNode; counts?: PrizeStatus }> = ({winners, denied, onDecline, all, everyone, footer, counts}) => (
     <section className="xm-panel">
         <h2>{all ? (everyone ? "Tutti i vincitori" : "Vincitori dell'ultimo numero") : "Vincitori"}{all && winners.length > 0 ? ` · ${winners.length}` : ""}</h2>
         <div style={counts ? {display: "grid", gridTemplateColumns: "auto 1fr", gap: "0 28px", alignItems: "start"} : undefined}>
@@ -212,6 +212,7 @@ export const Winners: React.FC<{ winners: Winner[]; denied: boolean; onDecline?:
                 </ul>
             )}
         </div>
+        {footer}
     </section>
 );
 

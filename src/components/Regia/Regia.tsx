@@ -122,10 +122,10 @@ const Regia: React.FC = () => {
             </div>
 
             <div className="xm-projector">
-                <Winners winners={winners} denied={denied} onDecline={decline} all everyone={showAll}/>
-                <label style={{display: "block", margin: "6px 0"}}>
-                    <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)}/> Mostra tutti i vincitori (per rifiutare un premio di prima)
-                </label>
+                <Winners winners={winners} denied={denied} onDecline={decline} all everyone={showAll} footer={
+                    <label className="xm-center" style={{display: "block", marginTop: 8, fontSize: "0.8em"}}>
+                        <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)}/> Mostra tutti i vincitori (per rifiutare un premio di prima)
+                    </label>}/>
                 <section className="xm-panel">
                     <h2>Iscrivi uno studente</h2>
                     <form className="xm-form" onSubmit={addPlayer}>
