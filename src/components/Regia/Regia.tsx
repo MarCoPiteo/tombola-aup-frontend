@@ -22,6 +22,9 @@ async function api(path: string, body?: object) {
         const detail = await response.text();
         // errore di validazione sulla matricola (già usata): messaggio leggibile invece del JSON grezzo
         if (response.status === 400 && detail.includes("numero_matricola")) throw new Error("Questa matricola è già iscritta.");
+        // 409: il server chiede di rifiutare prima i vincitori in più (messaggio già leggibile)
+        const reason = (() => { try { return JSON.parse(detail).detail as string | undefined; } catch { return undefined; } })();
+        if (response.status === 409 && reason) throw new Error(reason);
         throw new Error(`Errore ${response.status}: ${detail.slice(0, 150)}`);
     }
     return response.json();
@@ -38,6 +41,8 @@ const Regia: React.FC = () => {
     const {winners, denied, refresh: loadWinners} = useWinners(true);
     const {status: prizes, refresh: refreshPrizes} = usePrizeStatus(null, true);
     const content = useFit();
+    // vincitori in più dei posti: finché non si rifiutano, non si può estrarre
+    const excess = PRIZE_KEYS.some((key) => !!prizes[key] && prizes[key].count > prizes[key].limit);
 
     const run = async (action: () => Promise<void>) => {
         setBusy(true);
@@ -86,8 +91,8 @@ const Regia: React.FC = () => {
         <main className="xm-page">
             <div className="xm-fit" ref={content}>
             <div className="xm-center">
-                <button className="xm-button xm-draw" onClick={draw} disabled={busy || numbers.length >= 90}>
-                    {busy ? "Attendi…" : numbers.length >= 90 ? "Numeri finiti" : "Estrai un numero"}
+                <button className="xm-button xm-draw" onClick={draw} disabled={busy || numbers.length >= 90 || excess}>
+                    {busy ? "Attendi…" : numbers.length >= 90 ? "Numeri finiti" : excess ? "Rifiuta i vincitori in più" : "Estrai un numero"}
                 </button>
                 {message && <p role="alert">{message}</p>}
                 {PRIZE_KEYS.map((key, i) => {
