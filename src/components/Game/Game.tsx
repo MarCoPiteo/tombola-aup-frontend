@@ -112,6 +112,21 @@ export const WinPopup: React.FC<{ prize: string; onClose: () => void }> = ({priz
     </div>
 );
 
+/** Avviso a tutto schermo per il proiettore: c'è una tombola, l'estrazione si ferma finché la Regia non verifica */
+export const TombolaAlert: React.FC<{ cards: string[]; onClose: () => void }> = ({cards, onClose}) => (
+    <div className="xm-win" role="alertdialog" aria-label="Tombola">
+        {Array.from({length: 60}, (_, i) => (
+            <i key={i} aria-hidden="true" style={{left: `${(i * 17) % 100}%`, background: ["#ffd873", "#ff6b6b", "#6ee7a8", "#fff"][i % 4], animationDelay: `-${(i % 14) / 5}s`}}/>
+        ))}
+        <div>
+            <h3 style={{fontSize: "clamp(48px, 9vw, 120px)"}}>TOMBOLA!</h3>
+            <p style={{fontSize: "clamp(22px, 3vw, 40px)", margin: "8px 0"}}><strong>Fermi tutti: qualcuno ha fatto tombola.</strong></p>
+            <p style={{fontSize: "clamp(18px, 2.4vw, 32px)", margin: "8px 0"}}>Si sospende l'estrazione, stiamo verificando la cartella {cards.join(", ")}.</p>
+            <button className="xm-button" onClick={onClose}>Chiudi</button>
+        </div>
+    </div>
+);
+
 type Winner = Record<string, unknown>;
 
 /** Matricola del giocatore, se il backend la manda (solo l'admin riceve i vincitori) */

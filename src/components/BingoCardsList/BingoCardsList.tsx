@@ -4,7 +4,7 @@ import {BingoBall, BingoBallSchema, BingoCardSchema, BingoCardType} from "../../
 import {API_URL_BINGO_BALLS_LIST, API_URL_BINGO_CARDS_LIST} from "../../constants";
 import {useDataFetching} from "../../hooks/dataFetcher";
 import {BingoCard} from "../index.ts";
-import {Board, LatestBall, Prizes, PRIZE_KEYS, PRIZES, useFit, usePrizeStatus, useWinners, Winners, WinPopup} from "../Game/Game.tsx";
+import {Board, LatestBall, Prizes, PRIZE_KEYS, PRIZES, TombolaAlert, useFit, usePrizeStatus, useWinners, Winners, WinPopup} from "../Game/Game.tsx";
 
 const REFRESH_MS = 5000;
 const STORAGE_KEY = "tombola-aup-player-id";
@@ -58,8 +58,13 @@ export const Projector: React.FC = () => {
     const {winners, denied} = useWinners(false, true);   // proiettore: niente nomi né matricole
     const {status: prizeStatus} = usePrizeStatus(null, true);
     const content = useFit();
+    // tombola: avviso a tutto schermo finché c'è un vincitore; "Chiudi" lo nasconde fino a che le cartelle vincenti cambiano
+    const tombola = winners.filter((w) => String(w.type_of_win).toUpperCase() === "TOMBOLA").map((w) => String(w.card));
+    const tombolaKey = tombola.join(",");
+    const [closedKey, setClosedKey] = useState("");
     return (
         <main className="xm-page">
+            {tombola.length > 0 && tombolaKey !== closedKey && <TombolaAlert cards={tombola} onClose={() => setClosedKey(tombolaKey)}/>}
             <div className="xm-fit" ref={content}>
                 {error && <p className="xm-center">Connessione con il server assente, riprovo…</p>}
                 <div className="xm-projector">
